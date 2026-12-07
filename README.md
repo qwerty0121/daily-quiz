@@ -23,7 +23,7 @@ Habitify で毎日の通知と習慣チェック
 | クイズページ | https://claude.ai/artifact/JH2Rrt5K9W5unXMnRcYrF4 （ソース: `app/index.html`） |
 | 朝の準備タスク | claude.ai のルーティン（指示本文: `routines/morning-prep.md`、ルーティン側の設定: `routines/morning-prep.trigger.md`） |
 | テーマ管理 | Notion「学習テーマデータベース」（`docs/notion-schema.md`） |
-| 通知・習慣管理 | Habitify（Todoist は使わない）。ページが `mcp` 機能で Habitify MCP の `add-habit-log` を呼ぶ（習慣ID `-P5vNISNlgX1gjnZS5vC`） |
+| 通知・習慣管理 | Habitify（Todoist は使わない）。ページが `mcp` 機能で Habitify MCP の `add-habit-log` を呼ぶ（習慣ID `-P5vNISNlgX1gjnZS5vC`）。記録対象の日付は日付変更時刻 4:00 で判定（0:00〜3:59 は前日扱い） |
 
 ## ディレクトリ
 
