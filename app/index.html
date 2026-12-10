@@ -76,8 +76,15 @@ h1{font-family:var(--display);font-weight:700;font-size:22px;margin:0;letter-spa
 .next-due b{font-family:var(--mono);color:var(--ink)}
 .unsure{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--sunken);border-radius:999px;padding:4px 12px;font-size:13px}
 .unsure[aria-pressed="true"]{border-color:var(--mark);background:color-mix(in srgb,var(--mark) 22%,var(--surface))}
-.explain{background:var(--sunken);border-radius:10px;padding:12px 14px;font-size:14px}
+.explain{background:var(--sunken);border-radius:10px;padding:14px 16px;font-size:15px;line-height:1.85}
 .explain h3,.chat h3{font-size:12px;letter-spacing:.08em;color:var(--muted);margin:0 0 4px;font-weight:700}
+.explain .md p{margin-bottom:.9em}
+.explain .md ul{list-style:none;padding:0;margin:.9em 0 0;display:flex;flex-direction:column;gap:8px}
+.explain .md ul:first-child{margin-top:0}
+.explain .md li{background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:8px 12px}
+.explain .md li .lbl{display:flex;align-items:baseline;gap:6px;font-weight:700;line-height:1.6;margin-bottom:2px}
+.explain .md li .lbl .key{flex:none;font-family:var(--mono);font-size:12px;font-weight:500;color:var(--ng);border:1px solid currentColor;border-radius:4px;padding:0 5px;line-height:18px}
+.explain .md li .why{display:block;color:var(--muted);font-size:14px;line-height:1.75}
 
 .md p{margin:0 0 .6em} .md p:last-child{margin-bottom:0}
 .md ul{margin:.2em 0 .6em;padding-left:1.3em}
@@ -191,7 +198,21 @@ footer a{color:var(--accent)}
   function inline(s) {
     return s.replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>');
   }
-  function md(src) {
+  // 解説の箇条書き「- 選択肢：理由」は、選択肢名を見出し、理由を本文に分ける。choices を渡すと、対応する選択肢の記号（A〜D）も付ける。
+  const norm = s => String(s).replace(/[\s　「」『』"'`*]/g, '').replace(/^[○×◯✕]/, '');
+  function choiceKey(label, choices) {
+    const l = norm(label); if (!l || !choices) return '';
+    let i = choices.findIndex(c => norm(c) === l);
+    if (i < 0) { const hits = choices.map((c, j) => norm(c).includes(l) || l.includes(norm(c)) ? j : -1).filter(j => j >= 0); if (hits.length === 1) i = hits[0]; }
+    return i >= 0 && !(choices.length === 2) ? KEYS[i] : '';
+  }
+  function item(l, choices) {
+    const m = choices && l.match(/^([^：:。]{1,40}?)\s*[：:]\s*(.+)$/);
+    if (!m) return inline(l);
+    const k = choiceKey(m[1].replace(/&[a-z#0-9]+;/g, c => ({ '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'" }[c] || c)), choices);
+    return `<span class="lbl">${k ? `<span class="key">${k}</span>` : ''}<span>${inline(m[1])}</span></span><span class="why">${inline(m[2])}</span>`;
+  }
+  function md(src, choices) {
     const parts = String(src ?? '').split(/```[a-zA-Z0-9_-]*\n?/);
     let out = '';
     parts.forEach((p, i) => {
@@ -203,7 +224,7 @@ footer a{color:var(--accent)}
         const t = b.trim(); if (!t) continue;
         const lines = t.split('\n');
         if (lines.every(l => /^\s*([-*・]|\d+\.)\s+/.test(l))) {
-          out += '<ul>' + lines.map(l => '<li>' + inline(l.replace(/^\s*([-*・]|\d+\.)\s+/, '')) + '</li>').join('') + '</ul>';
+          out += '<ul>' + lines.map(l => '<li>' + item(l.replace(/^\s*([-*・]|\d+\.)\s+/, ''), choices) + '</li>').join('') + '</ul>';
         } else {
           out += '<p>' + lines.map(l => inline(l.replace(/^#{1,6}\s+/, ''))).join('<br>') + '</p>';
         }
@@ -320,7 +341,7 @@ footer a{color:var(--accent)}
         </div>
         ${habitHtml(info)}
         ${unsureBtn ? `<div>${unsureBtn}</div>` : ''}
-        <div class="explain"><h3>解説</h3><div class="md">${md(q.explanation)}</div></div>
+        <div class="explain"><h3>解説</h3><div class="md">${md(q.explanation, q.choices)}</div></div>
         ${info.saveError ? '<div class="note err">回答の記録に失敗しました。通信状況を確認して、もう一度開き直してください。</div>' : ''}
         ${chatHtml(q)}
         <div class="actions next-row"><button class="btn" data-action="next" ${S.gen.busy ? 'disabled' : ''}>${S.gen.busy ? '問題を作っています…' : '次の問題 →'}</button></div>
@@ -372,7 +393,7 @@ footer a{color:var(--accent)}
       if (!q) detail = '<div class="note">読み込み中…</div>';
       else if (q === 'missing') detail = `<div class="note">あなたの回答：${esc(a.choice)}<br>正解：${esc(a.correctChoice)}</div>`;
       else detail = `${choicesHtml(q, { idx: q.choices.indexOf(a.choice) })}
-        <div class="explain"><h3>解説</h3><div class="md">${md(q.explanation)}</div></div>
+        <div class="explain"><h3>解説</h3><div class="md">${md(q.explanation, q.choices)}</div></div>
         <div class="next-due">次の出題予定 <b>${esc(q.due || '–')}</b></div>
         ${chatHtml(q)}`;
     }
@@ -492,7 +513,7 @@ ${recent.join('\n') || '（なし）'}
 - 形式は4択（choicesが4つ）か○×（choicesが ["○ 正しい", "× 誤り"]）のどちらか。4択を基本に、ときどき○×。
 - 正解は1つだけ。誤答の選択肢ももっともらしくする。
 - 問題文はスマホで読める長さ（200字以内目安）。コードを含める場合は短く、\`\`\`で囲む。
-- explanation は正解の理由と、誤答がなぜ違うかを300字以内で。読みやすいよう、「正解の理由」「誤答が違う理由」などの意味のまとまりごとに空行（\\n\\n）で段落を分け、誤答の説明は「- 」で始まる箇条書き（1行1項目）にする。
+- explanation は正解の理由と、誤答がなぜ違うかを300字以内で。読みやすいよう、「正解の理由」「誤答が違う理由」などの意味のまとまりごとに空行（\\n\\n）で段落を分け、誤答の説明は「- 」で始まる箇条書き（1行1項目）で、「- 選択肢の文言（長ければその一部をそのまま）：違う理由」の形にする。
 - すべて日本語。
 
 次のJSONオブジェクトだけを返してください:
